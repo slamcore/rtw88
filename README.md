@@ -1,47 +1,33 @@
 # rtw88 downstream 🐧
-### This is a downstream repo for the Linux in-kernel rtw88 series of drivers for Realtek WiFi 5 chips.
+### This is a downstream repo with a primary purpose of supporting development, testing and maintenance for the Realtek rtw88 series of WiFi 5 drivers in the Linux kernel.
 
-🌟 **Up-to-Date Drivers**: The code in this repo stays in sync with the `wireless-next` repository, with additional changes to accommodate kernel API changes over time. The current repo matches the kernel as of March 5, 2024.
+The most recent addition to this repo is the driver for the RTL8814AU chipset. Testing is needed so if you have an adapter based on the RTL8814AU chipset, please test and report.
+
+Update: There is now also a driver for RTL8814AE PCIe cards, ID 10ec:8813. lspci may call it RTL8813AE, same thing. Please test and report if you still have this card.
+
+🌟 The code in this repo stays in sync with the `wireless-next` repository, with additional changes to accommodate kernel API changes over time.
 
 📌 **Note**: The `wireless-next` repo contains the code set for the ***next*** kernel version. If kernel 6.X is out, kernel mainline repo is on 6.X+1-rcY, and `wireless-next` targets kernel 6.X+2 material.
 
 ---
 
-### Compatibility
-
+## Compatibility
 Compatible with **Linux kernel versions 5.4 and newer** as long as your distro hasn't modified any kernel APIs. RHEL and all distros based on RHEL will have modified kernel APIs and are unlikely to be compatible with this driver.
 
+
 #### Supported Chipsets
-- **USB** : RTW8812AU, RTW8821AU, RTW8811AU, RTW8822BU, RTW8812BU, RTW8822CU, RTW8821CU, RTW8811CU, RTW8723DU
-- **PCIe**: RTW8822BE, RTW8822CE, RTW8821CE, RTW8723DE
-- **SDIO**: RTW8822BS, RTW8822CS, RTW8821CS, RTW8723DS
+- **PCIe**: RTL8723DE, RTL8814AE, RTL8821CE, RTL8822BE, RTL8822CE
+- **SDIO**: RTL8723CS, RTL8723DS, RTL8821CS, RTL8822BS, RTL8822CS
+- **USB** : RTL8723DU, RTL8811AU, RTL8811CU, RTL8812AU, RTL8812BU, RTL8812CU
+- **USB** : RTL8814AU, RTL8821AU, RTL8821CU, RTL8822BU, RTL8822CU
 
-**Are you looking for support for these drivers?** 🔎 ⚠️
-```bash
-# We do not support the following:
-RTL8188EE
-RTL8192CE
-RTL8192CU
-RTL8192DE
-RTL8192EE
-RTL8192SE
-RTL8723AE
-RTL8723BE
-RTL8821AE
-```
-Check your current kernel or visit the [Backports Project](https://backports.wiki.kernel.org/index.php/Main_Page).
-
-## Troubleshooting & Support
-
-These drivers **won't build for kernels older than 5.4**. Submit GitHub issues **only** for build errors.
-
-For operational problems, reach out to Realtek engineers via E-mail at [linux-wireless@vger.kernel.org](mailto:linux-wireless@vger.kernel.org).
+---
 
 ## Issues 🚨
-Report any build problems and [see the FAQ](#faq) at bottom of this README.
-
+Report problems in Issues after you have checked the [Q&A](#qa) at bottom of this README.
 
 ⚠️ If you see a line such as:
+
 `make[1]: *** /lib/modules/5.17.5-300.fc36.x86_64/build: No such file or directory.` **Stop.**
 
 This indicates **you have NOT installed the kernel headers.** 
@@ -51,22 +37,22 @@ Use the following instructions for that step.
 ## Installation Guide
 
 ### Prerequisites 📋
-Below are prerequisites for common Linux distributions __before__ you do a [basic installation](#basic-installation-for-all-distros-) or [installation with SecureBoot](#installation-with-secureboot-for-all-distros-):
+Below are prerequisites for common Linux distributions __before__  installing this driver.
 
 #### Ubuntu
 ```bash
 sudo apt update && sudo apt upgrade
 ```
 ```bash
-sudo apt install make gcc linux-headers-$(uname -r) build-essential git
+sudo apt install linux-headers-generic build-essential git
 ```
 
 #### Fedora
 ```bash
-sudo dnf install kernel-headers kernel-devel
+sudo dnf update
 ```
 ```bash
-sudo dnf group install "C Development Tools and Libraries"
+sudo dnf install kernel-devel git
 ```
 
 #### openSUSE
@@ -76,25 +62,63 @@ sudo zypper install make gcc kernel-devel kernel-default-devel git libopenssl-de
 
 #### Arch
 ```bash
-git clone https://aur.archlinux.org/rtw88-dkms-git.git
+sudo pacman -Syu
 ```
 ```bash
-cd rtw88-dkms-git
+sudo pacman -Sy base-devel git linux-firmware
 ```
-```bash
-makepkg -sri
-```
+Remember to install the corresponding [kernel headers](https://archlinux.org/packages/?q=Headers+and+scripts+for+building+modules) which is also needed for compilation.
 
 #### Raspberry Pi OS
 ```bash
 sudo apt update && sudo apt upgrade
 ```
 ```bash
-sudo apt install -y raspberrypi-kernel-headers build-essential bc git
+sudo apt install -y raspberrypi-kernel-headers build-essential git
 ```
 
 ---
-### Basic Installation for All Distros 🛠
+
+### Installation Using DKMS 🔄
+It's highly recommended to install this driver via DKMS especially Secure Boot is enabled on your machine. Using DKMS (Dynamic Kernel Module Support) ensures that the `rtw88` kernel modules are automatically rebuilt and re-signed whenever the Linux kernel is updated. Without DKMS, these drivers would stop working after each kernel update, requiring manual re-compilation and re-signing. DKMS should be available through your distribution’s package manager. You can learn more about DKMS [here](https://github.com/dell/dkms).
+
+1. Install `dkms` and all its required dependencies using your preferred package manager.
+
+2. Clone the `rtw88` GitHub repository
+   ```
+   git clone https://github.com/lwfinger/rtw88
+   ```
+
+3. Build, sign and install the rtw88 driver
+   ```
+   cd rtw88
+   ```
+   ```
+   sudo dkms install $PWD
+   ```
+
+4. Install the firmware necessary for the rtw88 driver
+   ```
+   sudo make install_fw
+   ```
+
+5. Enroll the MOK (Machine Owner Key), this is needed **ONLY IF** Secure Boot is enabled on your machine.
+   ```
+   sudo mokutil --import /var/lib/dkms/mok.pub
+   ```
+   For Ubuntu-based distro users, run this command instead
+   ```
+   sudo mokutil --import /var/lib/shim-signed/mok/MOK.der
+   ```
+   
+   Note: At this point, you will be requested to enter a password. Remember this password and re-enter it after rebooting your system in order to enroll your new MOK into your system's UEFI. Please see [this tutorial](https://github.com/dell/dkms?tab=readme-ov-file#secure-boot) for more details.
+
+
+---
+
+### Installation Using make🛠
+
+You will need to rebuild and reinstall the driver manually after each kernel updates if you choose this way to install the driver. This method is **NOT RECOMMENDED** for systems with Secure Boot enabled.
 
 ```bash
 git clone https://github.com/lwfinger/rtw88
@@ -108,130 +132,122 @@ make
 ```bash
 sudo make install
 ```
+```bash
+sudo make install_fw
+```
 ---
-### Installation with SecureBoot for All Distros 🔒
+
+### Installation for Arch-based Distros 🛠
+
+This is the best way for Arch-based distro users to install this driver, one more step is required after running `makepkg -si` if Secure Boot is enabled on your machine: Enroll the MOK. Please see the step 5 in [Installation Using DKMS](#installation-using-dkms-) for details.
 
 ```bash
-git clone https://github.com/lwfinger/rtw88
+git clone https://aur.archlinux.org/rtw88-dkms-git.git
 ```
 ```bash
-cd rtw88
+cd rtw88-dkms-git
 ```
 ```bash
-make
+makepkg -si
 ```
-```bash
-sudo make sign-install
-```
-You will be prompted a password, **please keep it in mind and use it in next steps.**
-
-Reboot to activate the new installed module, then in the MOK managerment screen:
-1. Select "Enroll key" and enroll the key created by above sign-install step
-2. When promted, enter the password you entered when create sign key. 
-3. If you enter wrong password, your computer won't not bebootable. In this case,
-   use the BOOT menu from your BIOS, to boot into your OS then do below steps:
-```bash
-sudo mokutil --reset
-```
-- Restart your computer.
-- Use BOOT menu from BIOS to boot into your OS.
-- In the MOK managerment screen, select reset MOK list.
-- Reboot then retry from the step `make sign-install`.
+---
 
 ## Important Information
 Below is important information for using this driver.
 
 ### 1. Blacklisting 🚫
-If your system has ANY conflicting drivers installed, you must blacklist them as well. For kernels
-5.6 and newer, this will include drivers such as rtw88_xxxx. Here is a useful [link](https://askubuntu.com/questions/110341/how-to-blacklist-kernel-modules) on how to blacklist a module.
-
-Once you have reached this point, then reboot. Use the command `lsmod | grep rtw` and check if there are any
-conflicting drivers. The correct ones are:
-- `rtw_8723de rtw_8723du rtw_8723d  rtw_8822be  rtw_8822bu rtw8822bs rtw_8822b  rtw_8822ce  rtw_8822cu rtw_8822cs
-   rtw_8821ce rtw_8821cu rtw_8821cs rtw_8822c rtw_8723ds rtw_core rtw_pci`
-
-If you have other modules installed, see if you blacklisted them correctly.
+A file called `rtw88.conf` will be installed into `/etc/modprobe.d`. It will blacklist all in-kernel rtw88 drivers, however, it will not blacklist out-of-kernel vendor drivers. You will need to uninstall any out-of-kernel vendor drivers that you have installed that may conflict.
 
 ### 2. Recovery Problems After Sleep/Hibernation 🛌
-Some BIOSs have trouble changing power state from D3hot to D0. If you have this problem, then:
+Some BIOSs have trouble changing power state from D3hot to D0. If you have this problem, run 
 
 ``` bash
-sudo cp suspend_rtw8822be /usr/lib/systemd/system-sleep/.
+sudo cp reload_rtw88.sh /usr/lib/systemd/system-sleep/
 ```
 
 That script will unload the driver before sleep or hibernation, and reload it following resumption.
-If you have some device other than the 8822be, edit the script before copying it.
 
+### 3. How To Load/Unload Kernel Modules (aka Drivers)🪛
 
-### 3. How to Disable/Enable a Kernel Module 🪛
- ```bash
-sudo modprobe -r rtw_8723de # This unloads the module
+The kernel modules for RTL8821CU are used to demonstrate here, you need to change the module name according to the chip that your Wi-Fi adapter uses.
+
+This unloads the modules for RTL8821CU, due to some pecularities in the modprobe utility, two steps are required. If you are not sure the names of the loaded modules for your Wi-Fi adapter, run `lsmod | grep -i rtw`
+```
+sudo modprobe -r rtw_8821cu
 sudo modprobe -r rtw_core
 
-# Due to some pecularities in the modprobe utility, two steps are required.
-
-sudo modprobe rtw_8723de    # This loads the module
-
-# Only a single modprobe call is required to load.
+# This command will show nothing because the modules for RTL8821CU were unloaded.
+lsmod | grep -i rtw
 ```
 
-### 4. Option Configuration 📝
-```bash
-sudo nano /etc/modprobe.d/<dev_name>.conf
+This loads the modules for RTL8821CU, only a single modprobe call is required.
+```
+sudo modprobe rtw_8821cu
+
+# This command will show that the modules for RTL8821CU were loaded.
+lsmod | grep -i rtw
+rtw_8821cu             16384  0
+rtw_usb                36864  1 rtw_8821cu
+rtw_8821c              98304  1 rtw_8821cu
+rtw_core              294912  2 rtw_usb,rtw_8821c
+mac80211             1220608  2 rtw_usb,rtw_core
+cfg80211             1064960  2 rtw_core,mac80211
 ```
 
-There, enter the line below:
-```bash
-options <device_name> <<driver_option_name>>=<value>
+### 4. How To Update The Driver Installed via DKMS
+
+1. Remove the installed rtw88 drivers completely, please see [Q1](#q1-how-to-remove-this-driver-if-it-doesnt-work-as-expected) in Q&A for details.
+
+2. Run this command in the rtw88 source directory to pull the latest code 
+   ```
+   git pull
+   ```
+
+3. Build, sign, install the rtw88 driver from the latest code
+   ```
+   sudo dkms install $PWD
+   ```
+---
+
+## Q&A
+
+### Q1: How to remove this driver if it doesn't work as expected?
+
+For users who installed this driver via DKMS, run
 ```
-The available options for rtw_pci are disable_msi and disable_aspm.
-The available options for rtw_core are disable_lps_deep, support_bf,  and debug_mask.
-
----
-
-## Kernel Updates 🔄
-
-When your kernel updates, run:
-```bash
-cd ~/rtw88
-git pull
-make
-sudo make install
+sudo dkms remove rtw88/0.6 --all
 ```
-💡 **Remember, every new kernel requires this step - no exceptions**. If the update means that you have no network, skip the 'git pull' and build the possible oldeer version, but do that step once you have network, and rebuild if any updates were pulled.
+```
+sudo rm -rf /var/lib/dkms/rtw88
+```
+```
+sudo rm -rf /usr/src/rtw88-0.6
+```
+```
+sudo rm -f /etc/modprobe.d/rtw88.conf
+```
 
-## FAQ
+For users who installed this driver via `make`, run this command in the rtw88 source directory and then the rtw88 driver will be unloaded and removed.
 
-Below is a set Frequently Asked Questions when using this repository.
+```
+sudo make uninstall
+```
 
----
+For Arch-based distro users, run
 
-### Q1: My driver builds and loads correctly, but fails to work properly. Can you help me?
-When you have problems where the driver builds and loads correctly, but it fails to work, a GitHub
-issue on this repository is **NOT** the place to report it. 
+```
+sudo pacman -Rn rtw88-dkms-git
+```
 
-We have no idea about the internal workings of any of the chips, and the Realtek engineers who do will not read these issues. To reach them, send E-mail to [linux-wireless@vger.kernel.org](mailto:linux-wireless@vger.kernel.org). 
+### Q2: My Wi-Fi adapter is plugged in an USB 3 port, how can I keep it in USB 2 mode to avoid potential interference in 2.4 GHz band?
+The module `rtw_usb` has a parameter named `switch_usb_mode` which can enable or disable USB mode switching, setting it to "n" will keep your adapter in USB 2 mode.
 
-Be sure to include a detailed description of any messages in the kernel logs and any steps that you have taken to analyze or fix the problem. If your description is not complete, you are unlikely to get the help you need. NOTE: E-mail sent to that mailing list MUST be plain test. HTML mail will be rejected.
+Steps:
+1. Open /etc/modprobe.d/rtw88.conf with your preferred editor.
+2. Change `switch_usb_mode=y` to `switch_usb_mode=n` in line 7.
+3. Unplug the Wi-Fi adapter.
+4. Reboot (or [unload the rtw88 drivers](#3-how-to-loadunload-kernel-modules-aka-drivers))
+5. Plug your Wi-Fi adapter back.
 
-Start with this page for guidance: https://wireless.wiki.kernel.org/en/users/support
-
----
-
-### Q2: I'm using Ubuntu, and the build failed. What do I do?
-Ubuntu often modifies kernel APIs, which can cause build issues. You'll need to manually adjust the source code or look for solutions specific to your distribution. We cannot support these types of issues.
-
----
-
-### Q3: How do I update the driver after a kernel update?
-You will need to pull the latest code from this repository and recompile the driver. [Follow the steps in the Maintenance section](#kernel-updates-).
-
----
-
-### Q4: Is Secure Boot supported?
-Yes, this repository provides a way to sign the kernel modules to be compatible with Secure Boot. [Check out the Installation with SecureBoot section](#installation-with-secureboot-).
-
----
-
-### Q5: My card isn't listed. Can I request a feature?
-For feature requests like supporting a new card, you should reach out to Realtek engineers via E-mail at [linux-wireless@vger.kernel.org](mailto:linux-wireless@vger.kernel.org).
+### Q3: My Wi-Fi adapter still doesn't work after installing this driver and `lsusb` shows it is in CD-ROM mode, what should I do?
+Install `usb_modeswitch` which can switch your adapter from CD-ROM mode to Wi-Fi mode and then your Wi-Fi adapter should be in Wi-Fi mode after reboot.
