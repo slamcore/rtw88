@@ -188,6 +188,19 @@ endif
 	@depmod $(DEPMOD_ARGS) -a $(KVER)
 	@echo "The driver rtw88 and its firmware installed successfully!"
 
+package: all
+	@if [ -z "$(PKG_DIR)" ]; then \
+		echo "Error: PKG_DIR must be set, e.g. make package PKG_DIR=/tmp/rtw88-pkg" >&2; \
+		exit 1; \
+	fi
+	@install -D -m 644 -t $(PKG_DIR)$(MODDESTDIR) *.ko
+	@install -D -m 644 -t $(PKG_DIR)$(FIRMWAREDIR) firmware/*.bin
+	@sed -e 's|@KVER@|$(KVER)|g' \
+	     -e 's|@MODDESTDIR@|$(MODDESTDIR)|g' \
+	     postinst.sh.in > $(PKG_DIR)/postinst.sh
+	@chmod 755 $(PKG_DIR)/postinst.sh
+	@echo "Package staged at $(PKG_DIR)"
+
 uninstall:
 	modprobe -r rtw_8723cs
 ifeq ($(CONFIG_PCI), y)

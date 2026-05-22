@@ -1,0 +1,59 @@
+#!/bin/sh
+# Post-install script for the staged rtw88 package.
+# Run after the package contents have been laid down on the target system
+# (or under a chroot/image root via the optional ROOT argument).
+#
+# Usage: ./postinst.sh [ROOT]
+#   ROOT defaults to "/". When set, depmod runs with -b ROOT and module
+#   paths are resolved underneath ROOT.
+#
+# The KVER and MODDESTDIR values below are filled in by the Makefile when
+# this template (postinst.sh.in) is substituted at packaging time.
+set -eu
+
+KVER="@KVER@"
+MODDESTDIR="@MODDESTDIR@"
+
+ROOT="${1:-/}"
+case "$ROOT" in
+	/)   PREFIX="" ;;
+	*/)  PREFIX="${ROOT%/}" ;;
+	*)   PREFIX="$ROOT" ;;
+esac
+
+MODDIR="${PREFIX}${MODDESTDIR}"
+KMOD_ROOT="${PREFIX}/lib/modules/${KVER}/kernel"
+
+if [ ! -d "$MODDIR" ]; then
+	echo "rtw88 postinst: $MODDIR does not exist; was the package deployed?" >&2
+	exit 1
+fi
+
+# Match whatever compression the surrounding kernel modules use, if any.
+COMPRESS=""
+if [ -d "$KMOD_ROOT" ]; then
+	if find "$KMOD_ROOT" -name '*.ko.zst' 2>/dev/null | head -n 1 | grep -q .; then
+		COMPRESS=zst
+	elif find "$KMOD_ROOT" -name '*.ko.xz' 2>/dev/null | head -n 1 | grep -q .; then
+		COMPRESS=xz
+	elif find "$KMOD_ROOT" -name '*.ko.gz' 2>/dev/null | head -n 1 | grep -q .; then
+		COMPRESS=gz
+	fi
+fi
+
+if [ -n "$COMPRESS" ]; then
+	echo "rtw88 postinst: compressing modules to .ko.${COMPRESS}"
+	case "$COMPRESS" in
+		gz)  gzip -f "$MODDIR"/*.ko ;;
+		xz)  xz -f -C crc32 "$MODDIR"/*.ko ;;
+		zst) zstd -f -q --rm "$MODDIR"/*.ko ;;
+	esac
+fi
+
+if [ -z "$PREFIX" ]; then
+	depmod -a "$KVER"
+else
+	depmod -b "$PREFIX" -a "$KVER"
+fi
+
+echo "rtw88 postinst complete (root=${ROOT}, kver=${KVER})"
